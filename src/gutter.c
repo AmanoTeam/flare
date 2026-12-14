@@ -205,6 +205,18 @@ static uint8_t* decode(const char* const path, int* W, int* H, int* S, int* err)
 		goto fail;
 	}
 
+	if (fr->color_range == AVCOL_RANGE_JPEG) {
+		const int colorspace = (fr->colorspace == AVCOL_SPC_BT709) ? SWS_CS_ITU709 : (fr->colorspace == AVCOL_SPC_BT2020_NCL || fr->colorspace == AVCOL_SPC_BT2020_CL) ? SWS_CS_BT2020 : SWS_CS_DEFAULT;
+
+		if (sws_setColorspaceDetails(sw, sws_getCoefficients(colorspace), 1, sws_getCoefficients(SWS_CS_DEFAULT), 1, 0, 1 << 16, 1 << 16) < 0) {
+			av_freep(&d[0]);
+			sws_freeContext(sw);
+
+			*err = FLAREERR_MEM_ALLOC_FAILURE;
+			goto fail;
+		}
+	}
+
 	sws_scale(sw, (const uint8_t* const*) fr->data, fr->linesize, 0, fr->height, d, l);
 
 	*W = fr->width;

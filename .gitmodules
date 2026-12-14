@@ -4,3 +4,10 @@
 [submodule "submodules/zlib"]
 	path = submodules/zlib
 	url = https://github.com/madler/zlib
+[submodule "submodules/dav1d"]
+	path = submodules/dav1d
+	url = https://github.com/videolan/dav1d
+[submodule "submodules/libjxl"]
+	path = submodules/libjxl
+	url = https://github.com/AmanoTeam/libjxl
+	branch = flare

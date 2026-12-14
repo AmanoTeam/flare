@@ -5,7 +5,7 @@ project(
 	VERSION 0.1
 	DESCRIPTION "A command-line utility to crop white and black gutters off images"
 	HOMEPAGE_URL "https://github.com/AmanoTeam/flare"
-	LANGUAGES C
+	LANGUAGES C CXX
 )
 
 option(FLARE_LTO "Turn on compiler link-time optimizations" OFF)
@@ -27,6 +27,9 @@ set(ZLIB_SOURCE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/submodules/zlib")
 set(FFMPEG_BUILD_DIRECTORY "${CMAKE_BINARY_DIR}/ffmpeg-build")
 set(FFMPEG_INSTALL_PREFIX "${FFMPEG_BUILD_DIRECTORY}/binaries")
 
+include(cmake/libdav1d.cmake)
+include(cmake/libjxl.cmake)
+
 set(
 	FFMPEG_CONFIGURE_FLAGS
 	--disable-all
@@ -40,6 +43,7 @@ set(
 	--disable-debug
 	--disable-doc
 	--disable-iconv
+	--disable-libdrm
 	--disable-libxcb
 	--disable-lzma
 	--disable-neon
@@ -49,6 +53,8 @@ set(
 	--disable-sdl2
 	--disable-securetransport
 	--disable-shared
+	--disable-vaapi
+	--disable-vdpau
 	--disable-videotoolbox
 	--disable-vulkan
 	--disable-w32threads
@@ -57,9 +63,11 @@ set(
 	--enable-avformat
 	--enable-avutil
 	--enable-swscale
-	--enable-decoder=png,webp,mjpeg
+	--enable-decoder=png,webp,mjpeg,gif,tiff,jpeg2000,hevc${FFMPEG_DAV1D_DECODERS}${FFMPEG_LIBJXL_DECODERS}
+	${FFMPEG_DAV1D_FLAGS}
+	${FFMPEG_LIBJXL_FLAGS}
 	--enable-encoder=png
-	--enable-demuxer=image2,webp,image2pipe,image_png_pipe,image_jpeg_pipe,image_webp_pipe
+	--enable-demuxer=image2,webp,image2pipe,image_png_pipe,image_jpeg_pipe,image_webp_pipe,image_gif_pipe,image_tiff_pipe,image_j2k_pipe,gif,mov
 	--enable-muxer=image2
 	--enable-pic
 	--enable-protocol=file,crypto
@@ -76,6 +84,10 @@ set(
 if (NOT ANDROID)
 	list(APPEND FFMPEG_CONFIGURE_FLAGS "--extra-cflags=-I${ZLIB_SOURCE_DIRECTORY}")
 endif()
+
+list(APPEND FFMPEG_CONFIGURE_FLAGS "--extra-cflags=-I${DAV1D_SOURCE_DIRECTORY}/include")
+list(APPEND FFMPEG_CONFIGURE_FLAGS "--extra-cflags=-I${LIBJXL_SOURCE_DIRECTORY}/lib/include")
+list(APPEND FFMPEG_CONFIGURE_FLAGS "--extra-cflags=-I${LIBJXL_BUILD_DIRECTORY}/lib/include")
 
 file(LOCK "${CMAKE_CURRENT_SOURCE_DIR}/lock")
 
@@ -106,6 +118,22 @@ string(REPLACE "check_pkg_config zlib zlib \"zlib.h\" zlibVersion ||" "check_lib
 string(REPLACE "check_lib zlib   zlib.h      zlibVersion    -lz; }" "true; }" FFMPEG_CONFIGURE_PATCHED "${FFMPEG_CONFIGURE_PATCHED}")
 
 string(REPLACE "enabled getenv || echo \"#define getenv(x) NULL\" >> $TMPH" "true" FFMPEG_CONFIGURE_PATCHED "${FFMPEG_CONFIGURE_PATCHED}")
+
+string(
+	REGEX REPLACE
+	"enabled libdav1d[^\n]*require_pkg_config libdav1d[^\n]*"
+	"true"
+	FFMPEG_CONFIGURE_PATCHED
+	"${FFMPEG_CONFIGURE_PATCHED}"
+)
+
+string(
+	REGEX REPLACE
+	"enabled libjxl[^\n]*require_pkg_config libjxl[^\n]*\n[ \t]*require_pkg_config libjxl_threads[^\n]*"
+	"enable libjxl\n\t\t\t\tenable libjxl_threads"
+	FFMPEG_CONFIGURE_PATCHED
+	"${FFMPEG_CONFIGURE_PATCHED}"
+)
 
 if (NOT "${FFMPEG_CONFIGURE_PATCHED}" STREQUAL "${FFMPEG_CONFIGURE_ORIGINAL}")
 	file(WRITE "${FFMPEG_SOURCE_DIRECTORY}/configure" "${FFMPEG_CONFIGURE_PATCHED}")
@@ -372,6 +400,20 @@ target_link_libraries(
 	PRIVATE
 	${FFMPEG_LIBRARIES}
 	${FLARE_ZLIB_LIBRARY}
+)
+
+target_link_libraries(
+	flare
+	PRIVATE
+	dav1d
+	jxl
+	jxl_threads
+)
+
+set_target_properties(
+	flare
+	PROPERTIES
+	LINKER_LANGUAGE CXX
 )
 
 if (UNIX)
