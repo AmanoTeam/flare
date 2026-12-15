@@ -27,6 +27,8 @@ set(ZLIB_SOURCE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/submodules/zlib")
 set(FFMPEG_BUILD_DIRECTORY "${CMAKE_BINARY_DIR}/ffmpeg-build")
 set(FFMPEG_INSTALL_PREFIX "${FFMPEG_BUILD_DIRECTORY}/binaries")
 
+file(LOCK "${CMAKE_CURRENT_SOURCE_DIR}/lock")
+
 include(cmake/libdav1d.cmake)
 include(cmake/libjxl.cmake)
 
@@ -88,8 +90,6 @@ endif()
 list(APPEND FFMPEG_CONFIGURE_FLAGS "--extra-cflags=-I${DAV1D_SOURCE_DIRECTORY}/include")
 list(APPEND FFMPEG_CONFIGURE_FLAGS "--extra-cflags=-I${LIBJXL_SOURCE_DIRECTORY}/lib/include")
 list(APPEND FFMPEG_CONFIGURE_FLAGS "--extra-cflags=-I${LIBJXL_BUILD_DIRECTORY}/lib/include")
-
-file(LOCK "${CMAKE_CURRENT_SOURCE_DIR}/lock")
 
 execute_process(
 	COMMAND git submodule update --init --depth=1
