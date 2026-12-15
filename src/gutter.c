@@ -521,12 +521,10 @@ int flare_bands(const char* const path, int** const bands, int* const count) {
 		out[1] = 0;
 		out[2] = W;
 		out[3] = H;
-		out[4] = 1;
-		out[5] = 0;
-		out[6] = H;
+		out[4] = 0;
 
 		*bands = out;
-		*count = 7;
+		*count = 5;
 
 		goto end_early;
 	}
