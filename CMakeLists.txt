@@ -84,7 +84,10 @@ set(
 )
 
 if (NOT ANDROID)
-	list(APPEND FFMPEG_CONFIGURE_FLAGS "--extra-cflags=-I${ZLIB_SOURCE_DIRECTORY}")
+	list(APPEND FFMPEG_CONFIGURE_FLAGS
+		"--extra-cflags=-I${ZLIB_SOURCE_DIRECTORY}"
+		"--extra-cflags=-I${CMAKE_BINARY_DIR}/submodules/zlib"
+	)
 endif()
 
 list(APPEND FFMPEG_CONFIGURE_FLAGS "--extra-cflags=-I${DAV1D_SOURCE_DIRECTORY}/include")
@@ -140,6 +143,28 @@ if (NOT "${FFMPEG_CONFIGURE_PATCHED}" STREQUAL "${FFMPEG_CONFIGURE_ORIGINAL}")
 endif()
 
 file(LOCK "${CMAKE_CURRENT_SOURCE_DIR}/lock" RELEASE)
+
+if (ANDROID)
+	set(FLARE_ZLIB_LIBRARY "z")
+else()
+	set(FLARE_ZLIB_LIBRARY zlib-ng)
+
+	set(ZLIB_COMPAT ON)
+	set(BUILD_SHARED_LIBS OFF)
+	set(BUILD_TESTING OFF)
+
+	add_subdirectory(
+		"${ZLIB_SOURCE_DIRECTORY}"
+		"${CMAKE_BINARY_DIR}/submodules/zlib"
+		EXCLUDE_FROM_ALL
+	)
+
+	set_target_properties(
+		zlib-ng
+		PROPERTIES
+		POSITION_INDEPENDENT_CODE ON
+	)
+endif()
 
 if (CMAKE_C_COMPILER_ID STREQUAL "GNU")
 	add_compile_options($<$<CONFIG:Release>:-fipa-pta>)
@@ -274,29 +299,6 @@ add_custom_target(
 	DEPENDS ${FFMPEG_LIBRARIES}
 )
 
-# zlib
-if (ANDROID)
-	set(FLARE_ZLIB_LIBRARY "z")
-else()
-	set(FLARE_ZLIB_LIBRARY zlibstatic)
-
-	set(ZLIB_BUILD_SHARED OFF)
-	set(ZLIB_BUILD_STATIC ON)
-	set(ZLIB_BUILD_TESTING OFF)
-	set(BUILD_TESTING OFF)
-
-	add_subdirectory(
-		submodules/zlib
-		EXCLUDE_FROM_ALL
-	)
-
-	set_target_properties(
-		zlibstatic
-		PROPERTIES
-		POSITION_INDEPENDENT_CODE ON
-	)
-endif()
-
 set(
 	FLARE_SOURCE_FILES
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/argparse.c"
@@ -387,7 +389,7 @@ if (FLARE_LTO)
 
 		if (NOT ANDROID)
 			set_target_properties(
-				zlibstatic
+				zlib-ng
 				PROPERTIES
 				INTERPROCEDURAL_OPTIMIZATION TRUE
 			)
